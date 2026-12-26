@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -134,12 +135,19 @@ func runLLMChat(userText string, history *[]map[string]any) error {
 		req.Header.Set("Accept", "text/event-stream, application/json")
 		req.Header.Set("Authorization", "Bearer "+key)
 		req.Header.Set("User-Agent", appName+"/"+Version)
+		streamCtx, cancelStream := context.WithCancel(context.Background())
+		idleTimer := time.AfterFunc(20*time.Second, cancelStream)
+		req = req.WithContext(streamCtx)
 		client := newHTTPClient(5 * time.Minute)
 		resp, err := client.Do(req)
 		if err != nil {
+			idleTimer.Stop()
+			cancelStream()
 			return err
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			idleTimer.Stop()
+			cancelStream()
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 			resp.Body.Close()
 			hint := ""
@@ -213,6 +221,7 @@ func runLLMChat(userText string, history *[]map[string]any) error {
 				if len(ch.Choices) == 0 {
 					continue
 				}
+				idleTimer.Reset(20 * time.Second)
 				choice := ch.Choices[0]
 				delta := choice.Delta
 				piece := string(delta.Content)
@@ -250,7 +259,12 @@ func runLLMChat(userText string, history *[]map[string]any) error {
 						acc.arguments += tc.Function.Arguments
 					}
 				}
+				if choice.FinishReason != nil && *choice.FinishReason != "" {
+					break
+				}
 			}
+			idleTimer.Stop()
+			cancelStream()
 			if err := scanner.Err(); err != nil && streamErr == nil {
 				streamErr = err
 			}
