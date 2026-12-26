@@ -99,9 +99,10 @@ func fetchMe(token string) (*User, int, error) {
 func loginFlow() error {
 	cfg := loadConfig()
 	fmt.Printf("Starting login via %s ...\n", cfg.APIURL)
+	fmt.Println("Requesting a one-time device code (login page: " + cfg.APIURL + "/agent ) ...")
 	status, b, err := apiDo(http.MethodPost, "/api/agent/device", map[string]any{}, "")
 	if err != nil {
-		return fmt.Errorf("could not reach login server: %w", err)
+		return fmt.Errorf("could not reach login server %s: %w (check your network, or run '703070 doctor')", cfg.APIURL, err)
 	}
 	if status < 200 || status >= 300 {
 		return fmt.Errorf("device start failed: HTTP %d: %s", status, strings.TrimSpace(string(b)))
@@ -132,12 +133,17 @@ func loginFlow() error {
 		expires = 10 * time.Minute
 	}
 	fmt.Println()
-	fmt.Println("To finish login, open this URL in your browser:")
-	fmt.Println(" ", verifyURL)
-	fmt.Printf("and enter code:  %s\n", start.UserCode)
+	fmt.Println("------------------------------------------------------------")
+	fmt.Println("Open this link in your browser to log in:")
+	fmt.Println(verifyURL)
+	fmt.Printf("Code: %s\n", start.UserCode)
+	fmt.Println("(the code is already in the link; if the page asks, enter it manually)")
+	fmt.Println("------------------------------------------------------------")
 	fmt.Println()
 	fmt.Println("Waiting for confirmation in browser...")
-	openBrowser(verifyURL)
+	if err := openBrowser(verifyURL); err != nil {
+		fmt.Printf("Browser did not open automatically (%v) — copy the link above into your browser.\n", err)
+	}
 
 	deadline := time.Now().Add(expires)
 	for time.Now().Before(deadline) {

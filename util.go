@@ -91,7 +91,7 @@ func downloadFile(url, dest string) error {
 	return out.Close()
 }
 
-func openBrowser(url string) {
+func openBrowser(url string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "linux":
@@ -101,9 +101,12 @@ func openBrowser(url string) {
 	case "windows":
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
 	default:
-		return
+		return fmt.Errorf("unsupported platform")
 	}
-	_ = cmd.Start()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return nil
 }
 
 func truncateRunes(s string, max int) string {
