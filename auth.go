@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 )
@@ -37,9 +38,35 @@ type devicePollResponse struct {
 	Message     string `json:"message,omitempty"`
 }
 
+// resolvedAPIBase is set by loginFlow when a fallback host had to be used;
+// apiDo then keeps talking to that host for the rest of the process.
+var resolvedAPIBase string
+
+func effectiveAPIBase() string {
+	if resolvedAPIBase != "" {
+		return resolvedAPIBase
+	}
+	return loadConfig().APIURL
+}
+
+func apiCandidates(cfg Config) []string {
+	// An explicit AGENT_API_URL always wins and disables the fallback.
+	if strings.TrimSpace(os.Getenv("AGENT_API_URL")) != "" {
+		return []string{cfg.APIURL}
+	}
+	out := []string{cfg.APIURL}
+	if cfg.APIURL == defaultAPIURL {
+		out = append(out, fallbackAPIURL)
+	}
+	return out
+}
+
 func apiDo(method, path string, body any, token string) (int, []byte, error) {
-	cfg := loadConfig()
-	url := cfg.APIURL + path
+	return apiDoWithBase(method, path, body, token, effectiveAPIBase(), 30*time.Second)
+}
+
+func apiDoWithBase(method, path string, body any, token, base string, timeout time.Duration) (int, []byte, error) {
+	url := strings.TrimRight(base, "/") + path
 	var rdr io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -60,7 +87,7 @@ func apiDo(method, path string, body any, token string) (int, []byte, error) {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{Timeout: timeout}
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, nil, err
@@ -98,18 +125,35 @@ func fetchMe(token string) (*User, int, error) {
 
 func loginFlow() error {
 	cfg := loadConfig()
+	candidates := apiCandidates(cfg)
 	fmt.Printf("Starting login via %s ...\n", cfg.APIURL)
-	fmt.Println("Requesting a one-time device code (login page: " + cfg.APIURL + "/agent ) ...")
-	status, b, err := apiDo(http.MethodPost, "/api/agent/device", map[string]any{}, "")
-	if err != nil {
-		return fmt.Errorf("could not reach login server %s: %w (check your network, or run '703070 doctor')", cfg.APIURL, err)
-	}
-	if status < 200 || status >= 300 {
-		return fmt.Errorf("device start failed: HTTP %d: %s", status, strings.TrimSpace(string(b)))
-	}
 	var start deviceStartResponse
-	if err := json.Unmarshal(b, &start); err != nil {
-		return err
+	var usedBase string
+	var lastErr error
+	for _, cand := range candidates {
+		fmt.Printf("Requesting a one-time device code from %s ...\n", cand)
+		status, b, err := apiDoWithBase(http.MethodPost, "/api/agent/device", map[string]any{}, "", cand, 8*time.Second)
+		if err != nil {
+			lastErr = err
+			fmt.Printf("  unreachable: %v\n", err)
+			continue
+		}
+		if status < 200 || status >= 300 {
+			lastErr = fmt.Errorf("HTTP %d: %s", status, strings.TrimSpace(string(b)))
+			fmt.Printf("  failed: HTTP %d\n", status)
+			continue
+		}
+		var parsed deviceStartResponse
+		if err := json.Unmarshal(b, &parsed); err != nil {
+			lastErr = err
+			continue
+		}
+		start = parsed
+		usedBase = cand
+		break
+	}
+	if usedBase == "" {
+		return fmt.Errorf("could not reach the login server (tried %s): %v (check network/VPN, or run '703070 doctor')", strings.Join(candidates, ", "), lastErr)
 	}
 	if start.UserCode == "" {
 		start.UserCode = start.Code
@@ -118,7 +162,16 @@ func loginFlow() error {
 		start.DeviceCode = start.UserCode
 	}
 	if start.UserCode == "" || start.DeviceCode == "" {
-		return fmt.Errorf("unexpected server response: %s", strings.TrimSpace(string(b)))
+		return fmt.Errorf("unexpected server response (no device code)")
+	}
+	resolvedAPIBase = usedBase
+	if usedBase != cfg.APIURL {
+		cfg.APIURL = usedBase
+		if cfg.LLMBaseURL == defaultAPIURL+"/v1" {
+			cfg.LLMBaseURL = strings.TrimRight(usedBase, "/") + "/v1"
+		}
+		_ = saveConfig(cfg)
+		fmt.Printf("Saved fallback API host %s in config (reset anytime: 703070 config set api_url %s)\n", usedBase, defaultAPIURL)
 	}
 	verifyURL := start.VerificationURL
 	if verifyURL == "" {

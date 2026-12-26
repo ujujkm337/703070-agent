@@ -137,3 +137,24 @@ func TestToolDefinitionsShape(t *testing.T) {
 		}
 	}
 }
+
+func TestAPICandidates(t *testing.T) {
+	cfg := Config{APIURL: defaultAPIURL}
+	t.Setenv("AGENT_API_URL", "")
+	cands := apiCandidates(cfg)
+	if len(cands) != 2 || cands[0] != defaultAPIURL || cands[1] != fallbackAPIURL {
+		t.Fatalf("default candidates = %v", cands)
+	}
+	t.Setenv("AGENT_API_URL", "http://127.0.0.1:9999")
+	cfg.APIURL = "http://127.0.0.1:9999"
+	cands = apiCandidates(cfg)
+	if len(cands) != 1 || cands[0] != "http://127.0.0.1:9999" {
+		t.Fatalf("env override candidates = %v", cands)
+	}
+	// A saved fallback config does not get the primary re-appended.
+	t.Setenv("AGENT_API_URL", "")
+	cfg.APIURL = fallbackAPIURL
+	if cands = apiCandidates(cfg); len(cands) != 1 {
+		t.Fatalf("fallback candidates = %v", cands)
+	}
+}

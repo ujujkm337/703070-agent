@@ -48,6 +48,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://api.703070.xyz/age
 токен устройства и `sk-703070-…` ключ шлюза, сохраняет их в OS keychain или файлы
 `0600` в `~/.config/703070-agent/` (Windows: `%APPDATA%\703070-agent\`) — входить
 второй раз не нужно. Без браузера тоже работает: просто введите код на странице.
+Если `api.703070.xyz` с вашей сети недоступен (сбросы у провайдера/VPN), CLI при входе сам пробует тот же Worker на `voice-chat-api.kleshnya-dimon.workers.dev` и сохраняет рабочий хост в конфиг.
 
 ## Команды
 

@@ -14,6 +14,11 @@ const appName = "703070-agent"
 const binName = "703070"
 const defaultAPIURL = "https://api.703070.xyz"
 
+// Direct workers.dev host of the same Worker. Used automatically as a login
+// fallback when the api.* custom domain is unreachable from the user's
+// network (e.g. carrier/VPN resets), and saved into the config then.
+const fallbackAPIURL = "https://voice-chat-api.kleshnya-dimon.workers.dev"
+
 type Config struct {
 	APIURL      string `json:"api_url"`
 	GitHubOwner string `json:"github_owner,omitempty"`
