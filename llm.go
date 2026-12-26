@@ -94,7 +94,7 @@ func runLLMChat(userText string, history *[]map[string]any) error {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+key)
 		req.Header.Set("User-Agent", appName+"/"+Version)
-		client := &http.Client{Timeout: 5 * time.Minute}
+		client := newHTTPClient(5 * time.Minute)
 		resp, err := client.Do(req)
 		if err != nil {
 			return err

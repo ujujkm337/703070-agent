@@ -124,7 +124,7 @@ func cmdDoctor() error {
 	// API health
 	healthOK := false
 	healthDetail := ""
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := newHTTPClient(15 * time.Second)
 	req, _ := http.NewRequest(http.MethodGet, cfg.APIURL+"/api/health", nil)
 	req.Header.Set("User-Agent", appName+"/"+Version)
 	resp, err := client.Do(req)

@@ -62,7 +62,7 @@ func fetchManifestFromGitHub(cfg Config) (*ReleaseManifest, error) {
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", appName+"/"+Version)
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := newHTTPClient(30 * time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -117,7 +117,7 @@ func httpGetBytes(url string) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", appName+"/"+Version)
-	client := &http.Client{Timeout: 60 * time.Second}
+	client := newHTTPClient(60 * time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

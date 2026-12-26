@@ -87,7 +87,7 @@ func apiDoWithBase(method, path string, body any, token, base string, timeout ti
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	client := &http.Client{Timeout: timeout}
+	client := newHTTPClient(timeout)
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, nil, err

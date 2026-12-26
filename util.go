@@ -65,7 +65,7 @@ func sha256File(path string) (string, error) {
 }
 
 func downloadFile(url, dest string) error {
-	client := &http.Client{Timeout: 10 * time.Minute}
+	client := newHTTPClient(10 * time.Minute)
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return err

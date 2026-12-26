@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type ghRepo struct {
@@ -53,7 +54,7 @@ func githubDo(method, url string, body any, token string) (int, []byte, error) {
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := newHTTPClient(30 * time.Second).Do(req)
 	if err != nil {
 		return 0, nil, err
 	}
