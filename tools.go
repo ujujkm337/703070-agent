@@ -29,67 +29,36 @@ func confirm(prompt string) bool {
 
 func toolDefinitions() []any {
 	str := map[string]any{"type": "string"}
+	makeTool := func(name, desc string, props map[string]any, required []string) map[string]any {
+		params := map[string]any{"type": "object", "properties": props}
+		if len(required) > 0 {
+			params["required"] = required
+		}
+		// Standard OpenAI tool shape: {"type":"function","function":{...}}.
+		// Flat {name,description,parameters} tools are rejected by strict
+		// upstream validators behind the 703070 gateway (HTTP 400).
+		return map[string]any{
+			"type": "function",
+			"function": map[string]any{
+				"name":        name,
+				"description": desc,
+				"parameters":  params,
+			},
+		}
+	}
 	return []any{
-		map[string]any{
-			"name":        "read_file",
-			"description": "Read a text file inside the current project directory.",
-			"parameters": map[string]any{
-				"type":       "object",
-				"properties": map[string]any{"path": str},
-				"required":   []string{"path"},
-			},
-		},
-		map[string]any{
-			"name":        "list_files",
-			"description": "List files in a directory inside the current project.",
-			"parameters": map[string]any{
-				"type":       "object",
-				"properties": map[string]any{"path": str},
-			},
-		},
-		map[string]any{
-			"name":        "write_file",
-			"description": "Write a text file inside the current project. Requires user confirmation.",
-			"parameters": map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"path":    str,
-					"content": str,
-				},
-				"required": []string{"path", "content"},
-			},
-		},
-		map[string]any{
-			"name":        "run_command",
-			"description": "Run a shell command in the current project directory. Requires user confirmation.",
-			"parameters": map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"command": str,
-				},
-				"required": []string{"command"},
-			},
-		},
-		map[string]any{
-			"name":        "search_files",
-			"description": "Search file contents for a text substring inside the current project.",
-			"parameters": map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"query": str,
-					"path":  str,
-				},
-				"required": []string{"query"},
-			},
-		},
-		map[string]any{
-			"name":        "git_status",
-			"description": "Show git status in the current directory.",
-			"parameters": map[string]any{
-				"type":       "object",
-				"properties": map[string]any{},
-			},
-		},
+		makeTool("read_file", "Read a text file inside the current project directory.",
+			map[string]any{"path": str}, []string{"path"}),
+		makeTool("list_files", "List files in a directory inside the current project.",
+			map[string]any{"path": str}, nil),
+		makeTool("write_file", "Write a text file inside the current project. Requires user confirmation.",
+			map[string]any{"path": str, "content": str}, []string{"path", "content"}),
+		makeTool("run_command", "Run a shell command in the current project directory. Requires user confirmation.",
+			map[string]any{"command": str}, []string{"command"}),
+		makeTool("search_files", "Search file contents for a text substring inside the current project.",
+			map[string]any{"query": str, "path": str}, []string{"query"}),
+		makeTool("git_status", "Show git status in the current directory.",
+			map[string]any{}, nil),
 	}
 }
 

@@ -117,3 +117,23 @@ func TestHistoryRoundTrip(t *testing.T) {
 	}
 	currentRunID = ""
 }
+
+func TestToolDefinitionsShape(t *testing.T) {
+	tools := toolDefinitions()
+	if len(tools) == 0 {
+		t.Fatal("no tools")
+	}
+	for _, item := range tools {
+		m, ok := item.(map[string]any)
+		if !ok {
+			t.Fatalf("tool is %T, want map", item)
+		}
+		if m["type"] != "function" {
+			t.Fatalf("tool type = %v, want function", m["type"])
+		}
+		fn, ok := m["function"].(map[string]any)
+		if !ok || fn["name"] == nil || fn["parameters"] == nil {
+			t.Fatalf("tool missing function.name/parameters: %v", m)
+		}
+	}
+}
