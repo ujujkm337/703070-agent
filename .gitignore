@@ -1,0 +1,25 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.key
+gateway.key
+sessions.jsonl
+session.json
+llm.key
+config.json
+secrets/
+
+# Build outputs
+/dist/
+/artifacts/
+*.exe
+703070
+703070_*
+checksums.txt
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
